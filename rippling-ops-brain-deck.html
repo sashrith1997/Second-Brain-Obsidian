@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rippling Ops Brain — Your AI Second Brain</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ===========================================
+   VIEWPORT FITTING: MANDATORY BASE STYLES
+   =========================================== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body { height: 100%; overflow-x: hidden; background: #000; }
+html { scroll-snap-type: y mandatory; scroll-behavior: smooth; }
+
+.slide {
+    width: 100vw; height: 100vh; height: 100dvh;
+    overflow: hidden; scroll-snap-align: start;
+    display: flex; flex-direction: column; position: relative;
+}
+.slide-content {
+    flex: 1; display: flex; flex-direction: column;
+    justify-content: center; max-height: 100%; overflow: hidden;
+    padding: var(--slide-padding);
+}
+
+:root {
+    --title-size: clamp(1.8rem, 5.5vw, 4.5rem);
+    --h2-size: clamp(1.25rem, 3vw, 2.25rem);
+    --h3-size: clamp(1rem, 2vw, 1.5rem);
+    --body-size: clamp(0.8rem, 1.4vw, 1.05rem);
+    --small-size: clamp(0.65rem, 1vw, 0.8rem);
+    --slide-padding: clamp(1.5rem, 5vw, 5rem);
+    --content-gap: clamp(0.75rem, 2vw, 2rem);
+    --element-gap: clamp(0.35rem, 1vw, 0.85rem);
+
+    /* Electric Studio palette — black/white/cobalt */
+    --bg: #08090a;
+    --bg2: #0f1117;
+    --surface: #161820;
+    --border: rgba(255,255,255,0.08);
+    --cobalt: #3b6bff;
+    --cobalt-light: #6b9bff;
+    --cobalt-glow: rgba(59,107,255,0.15);
+    --white: #ffffff;
+    --off-white: #e8eaf0;
+    --muted: rgba(255,255,255,0.45);
+    --accent: #ff5c3a; /* hot accent for highlights */
+    --green: #2ecc7f;
+}
+
+body { font-family: 'Manrope', system-ui, sans-serif; color: var(--white); background: var(--bg); }
+
+@media (max-height: 700px) {
+    :root { --slide-padding: clamp(1rem, 3vw, 2.5rem); --content-gap: clamp(0.5rem, 1.5vw, 1.2rem); --title-size: clamp(1.4rem, 4.5vw, 2.8rem); --h2-size: clamp(1rem, 2.5vw, 1.75rem); }
+}
+@media (max-height: 600px) {
+    :root { --slide-padding: clamp(0.75rem, 2.5vw, 1.5rem); --title-size: clamp(1.2rem, 4vw, 2rem); --body-size: clamp(0.7rem, 1.2vw, 0.95rem); }
+    .nav-dots, .keyboard-hint, .deco { display: none; }
+}
+@media (max-width: 600px) { :root { --title-size: clamp(1.5rem, 7vw, 2.8rem); } }
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.2ms !important; }
+    html { scroll-behavior: auto; }
+}
+
+/* ── SHARED ELEMENTS ── */
+.tag {
+    display: inline-flex; align-items: center; gap: 0.4em;
+    font-size: var(--small-size); font-weight: 700; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--cobalt-light);
+    border: 1px solid rgba(59,107,255,0.4); border-radius: 100px;
+    padding: 0.3em 0.9em;
+}
+.rule { width: clamp(2rem, 6vw, 4rem); height: 2px; background: var(--cobalt); border-radius: 2px; }
+.divider { width: 100%; height: 1px; background: var(--border); }
+.accent-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cobalt); display: inline-block; }
+
+/* ── NAVIGATION ── */
+.nav-dots {
+    position: fixed; right: clamp(1rem, 2.5vw, 2rem); top: 50%; transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 0.6rem; z-index: 100;
+}
+.nav-dot {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--muted);
+    cursor: pointer; transition: background 0.3s, transform 0.3s;
+}
+.nav-dot.active { background: var(--cobalt); transform: scale(1.5); }
+
+.slide-counter {
+    position: fixed; bottom: clamp(1rem, 2vh, 2rem); right: clamp(1.5rem, 3vw, 3rem);
+    font-size: var(--small-size); color: var(--muted); z-index: 100; font-weight: 500;
+}
+
+.keyboard-hint {
+    position: fixed; bottom: clamp(1rem, 2vh, 2rem); left: clamp(1.5rem, 3vw, 3rem);
+    font-size: var(--small-size); color: var(--muted); z-index: 100;
+}
+
+/* ── REVEAL ANIMATION ── */
+.reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.6s ease, transform 0.6s ease; }
+.reveal.in { opacity: 1; transform: none; }
+.reveal-delay-1 { transition-delay: 0.1s; }
+.reveal-delay-2 { transition-delay: 0.2s; }
+.reveal-delay-3 { transition-delay: 0.3s; }
+.reveal-delay-4 { transition-delay: 0.4s; }
+.reveal-delay-5 { transition-delay: 0.55s; }
+.reveal-delay-6 { transition-delay: 0.7s; }
+
+/* ──────────────────────────────────────────
+   SLIDE 1 — TITLE
+────────────────────────────────────────── */
+#s1 {
+    background: var(--bg);
+    justify-content: center;
+}
+#s1 .slide-content { justify-content: center; padding-left: clamp(2rem, 8vw, 8rem); }
+#s1 .big-title {
+    font-size: clamp(2.5rem, 7vw, 6rem); font-weight: 800; line-height: 1.0;
+    letter-spacing: -0.03em; color: var(--white); max-width: 14ch;
+}
+#s1 .big-title .highlight { color: var(--cobalt); }
+#s1 .sub { font-size: var(--h3-size); color: var(--muted); font-weight: 400; margin-top: var(--element-gap); max-width: 40ch; }
+#s1 .meta { display: flex; align-items: center; gap: 1.5rem; margin-top: var(--content-gap); }
+#s1 .meta span { font-size: var(--small-size); color: var(--muted); font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; }
+
+/* deco line right side */
+#s1 .deco-bar {
+    position: absolute; right: 0; top: 0; width: clamp(2px, 0.3vw, 4px); height: 100%;
+    background: linear-gradient(to bottom, transparent, var(--cobalt), transparent);
+}
+#s1 .deco-circle {
+    position: absolute; right: clamp(4rem, 10vw, 12rem); top: 50%; transform: translateY(-50%);
+    width: clamp(200px, 30vw, 420px); height: clamp(200px, 30vw, 420px);
+    border-radius: 50%; border: 1px solid var(--border);
+    background: radial-gradient(circle, var(--cobalt-glow) 0%, transparent 70%);
+}
+#s1 .deco-circle-inner {
+    position: absolute; right: clamp(4rem, 10vw, 12rem); top: 50%; transform: translate(25%, -50%);
+    width: clamp(120px, 18vw, 260px); height: clamp(120px, 18vw, 260px);
+    border-radius: 50%; border: 1px solid rgba(59,107,255,0.25);
+}
+
+/* ──────────────────────────────────────────
+   SLIDE 2 — THE PROBLEM
+────────────────────────────────────────── */
+#s2 { background: var(--bg); }
+#s2 .slide-content { gap: var(--content-gap); }
+#s2 .problem-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: clamp(0.75rem, 1.5vw, 1.25rem);
+    margin-top: var(--content-gap);
+}
+.problem-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: clamp(1rem, 2.5vw, 1.75rem);
+}
+.problem-card .num {
+    font-size: clamp(2rem, 4vw, 3.5rem); font-weight: 800; color: rgba(255,255,255,0.06);
+    line-height: 1; margin-bottom: 0.5rem; font-feature-settings: 'tnum';
+}
+.problem-card .ptitle { font-size: var(--h3-size); font-weight: 700; margin-bottom: 0.5rem; }
+.problem-card .pdesc { font-size: var(--body-size); color: var(--muted); line-height: 1.5; }
+
+/* ──────────────────────────────────────────
+   SLIDE 3 — WHAT IS IT
+────────────────────────────────────────── */
+#s3 { background: var(--bg2); }
+#s3 .slide-content { gap: var(--content-gap); }
+#s3 .big-def {
+    font-size: clamp(1.25rem, 2.8vw, 2.1rem); font-weight: 300; line-height: 1.5;
+    color: var(--off-white); max-width: 60ch;
+}
+#s3 .big-def strong { color: var(--white); font-weight: 700; }
+#s3 .big-def .cobalt { color: var(--cobalt-light); font-weight: 600; }
+#s3 .two-col {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: clamp(1rem, 3vw, 2.5rem); margin-top: var(--content-gap);
+}
+#s3 .col-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: clamp(1rem, 2vw, 1.5rem);
+}
+#s3 .col-card .chead { font-size: var(--small-size); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--cobalt-light); margin-bottom: 0.6rem; }
+#s3 .col-card .cbody { font-size: var(--body-size); color: var(--off-white); line-height: 1.55; }
+
+/* ──────────────────────────────────────────
+   SLIDE 4 — HOW IT WORKS
+────────────────────────────────────────── */
+#s4 { background: var(--bg); }
+#s4 .slide-content { gap: var(--content-gap); }
+#s4 .flow {
+    display: flex; align-items: stretch; gap: clamp(0.5rem, 1.5vw, 1rem);
+    margin-top: var(--content-gap);
+}
+.flow-step {
+    flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: clamp(0.75rem, 2vw, 1.5rem); position: relative; overflow: hidden;
+}
+.flow-step.highlight { border-color: var(--cobalt); background: linear-gradient(135deg, var(--surface), rgba(59,107,255,0.1)); }
+.flow-step .step-num {
+    font-size: clamp(2.5rem, 4vw, 4rem); font-weight: 800; color: rgba(255,255,255,0.04);
+    line-height: 1; position: absolute; right: 0.75rem; top: 0.25rem;
+    font-feature-settings: 'tnum';
+}
+.flow-step .step-icon { font-size: clamp(1.2rem, 2vw, 1.75rem); margin-bottom: 0.5rem; }
+.flow-step .step-title { font-size: var(--h3-size); font-weight: 700; margin-bottom: 0.4rem; }
+.flow-step .step-desc { font-size: var(--body-size); color: var(--muted); line-height: 1.5; }
+.flow-step .step-tag { font-size: var(--small-size); color: var(--cobalt-light); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.5rem; display: block; }
+
+.flow-arrow { display: flex; align-items: center; color: var(--cobalt); font-size: clamp(0.75rem, 1.2vw, 1rem); flex-shrink: 0; }
+
+/* ──────────────────────────────────────────
+   SLIDE 5 — VAULT STRUCTURE (Ash's example)
+────────────────────────────────────────── */
+#s5 { background: var(--bg2); }
+#s5 .slide-content { flex-direction: row; gap: clamp(2rem, 5vw, 5rem); align-items: center; }
+#s5 .left { flex: 1.1; }
+#s5 .right { flex: 1; }
+.file-tree {
+    background: #0d0f14; border: 1px solid var(--border); border-radius: 12px;
+    padding: clamp(0.75rem, 2vw, 1.5rem); font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: clamp(0.65rem, 1.1vw, 0.85rem);
+}
+.file-tree .tree-header {
+    display: flex; align-items: center; gap: 0.5rem; padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border); margin-bottom: 0.75rem;
+}
+.tree-dot { width: 10px; height: 10px; border-radius: 50%; }
+.td-r { background: #ff5f57; } .td-y { background: #ffbd2e; } .td-g { background: #28c840; }
+.tree-line { line-height: 1.8; color: var(--muted); }
+.tree-line .folder { color: var(--cobalt-light); font-weight: 600; }
+.tree-line .file { color: var(--off-white); }
+.tree-line .special { color: var(--accent); font-weight: 700; }
+.tree-line .comment { color: rgba(255,255,255,0.2); font-size: 0.85em; }
+
+#s5 .legend { display: flex; flex-direction: column; gap: clamp(0.5rem, 1vh, 0.85rem); }
+.legend-row { display: flex; align-items: flex-start; gap: 0.75rem; }
+.legend-dot { width: 6px; height: 6px; border-radius: 50%; margin-top: 0.45em; flex-shrink: 0; }
+.ld-cobalt { background: var(--cobalt); }
+.ld-accent { background: var(--accent); }
+.ld-green { background: var(--green); }
+.ld-white { background: var(--muted); }
+.legend-row .ltitle { font-size: var(--body-size); font-weight: 600; }
+.legend-row .ldesc { font-size: var(--small-size); color: var(--muted); line-height: 1.4; }
+
+/* ──────────────────────────────────────────
+   SLIDE 6 — LIVE EXAMPLE: SETUP
+────────────────────────────────────────── */
+#s6 { background: var(--bg); }
+#s6 .slide-content { gap: var(--content-gap); }
+#s6 .chat-window {
+    background: #0d0f14; border: 1px solid var(--border); border-radius: 12px;
+    overflow: hidden; max-width: 100%;
+}
+#s6 .chat-bar {
+    background: var(--surface); padding: 0.6rem 1rem; display: flex; align-items: center; gap: 0.5rem;
+    border-bottom: 1px solid var(--border); font-size: var(--small-size); color: var(--muted);
+}
+#s6 .chat-body { padding: clamp(0.75rem, 2vw, 1.25rem); display: flex; flex-direction: column; gap: 0.75rem; }
+.chat-msg { display: flex; gap: 0.75rem; align-items: flex-start; }
+.chat-msg .avatar {
+    width: clamp(24px, 2.5vw, 32px); height: clamp(24px, 2.5vw, 32px); border-radius: 50%;
+    flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+    font-size: clamp(0.6rem, 1vw, 0.75rem); font-weight: 700;
+}
+.av-ash { background: var(--cobalt); }
+.av-ai { background: linear-gradient(135deg, #2a2d3a, #3a3d50); border: 1px solid var(--border); color: var(--muted); }
+.chat-msg .bubble {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 0.6rem 0.9rem; font-size: var(--body-size); line-height: 1.5; flex: 1;
+}
+.chat-msg.ash .bubble { background: rgba(59,107,255,0.12); border-color: rgba(59,107,255,0.25); }
+.chat-msg .bubble strong { color: var(--cobalt-light); }
+.chat-msg .bubble .q { color: var(--off-white); }
+
+/* ──────────────────────────────────────────
+   SLIDE 7 — LIVE EXAMPLE: CONTEXT READ
+────────────────────────────────────────── */
+#s7 { background: var(--bg2); }
+#s7 .slide-content { flex-direction: row; gap: clamp(1.5rem, 4vw, 4rem); align-items: center; }
+#s7 .left { flex: 1; }
+#s7 .right { flex: 1.2; }
+
+.brief-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: clamp(0.75rem, 2vw, 1.5rem);
+}
+.brief-card .bhead {
+    font-size: var(--small-size); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--cobalt-light); margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem;
+}
+.brief-section { margin-bottom: 0.75rem; }
+.brief-section .btitle { font-size: var(--small-size); font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.25rem; }
+.brief-section .btext { font-size: var(--body-size); color: var(--off-white); line-height: 1.5; }
+.brief-section .btext .pill {
+    display: inline-block; background: rgba(59,107,255,0.15); border: 1px solid rgba(59,107,255,0.3);
+    border-radius: 4px; padding: 0.1em 0.4em; font-size: 0.85em; font-family: monospace; color: var(--cobalt-light);
+}
+.risk-flag {
+    display: flex; align-items: flex-start; gap: 0.5rem;
+    background: rgba(255,92,58,0.08); border: 1px solid rgba(255,92,58,0.2); border-radius: 8px;
+    padding: 0.5rem 0.75rem; font-size: var(--body-size); color: var(--off-white); line-height: 1.4;
+}
+.risk-flag .rf-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-top: 0.4em; flex-shrink: 0; }
+
+/* ──────────────────────────────────────────
+   SLIDE 8 — LIVE EXAMPLE: CONTEXT WRITE
+────────────────────────────────────────── */
+#s8 { background: var(--bg); }
+#s8 .slide-content { flex-direction: row; gap: clamp(1.5rem, 4vw, 4rem); align-items: center; }
+#s8 .left { flex: 1; }
+#s8 .right { flex: 1; display: flex; flex-direction: column; gap: 0.75rem; }
+
+.write-card {
+    background: #0d0f14; border: 1px solid var(--border); border-radius: 10px;
+    overflow: hidden;
+}
+.write-card .wc-header {
+    background: var(--surface); padding: 0.5rem 1rem; font-size: var(--small-size);
+    color: var(--muted); display: flex; align-items: center; gap: 0.5rem;
+    border-bottom: 1px solid var(--border);
+}
+.write-card .wc-body { padding: clamp(0.6rem, 1.5vw, 1rem); font-family: 'JetBrains Mono', monospace; font-size: clamp(0.6rem, 1vw, 0.78rem); line-height: 1.7; }
+.wc-body .md-h1 { color: var(--white); font-weight: 700; }
+.wc-body .md-h2 { color: var(--cobalt-light); }
+.wc-body .md-key { color: #ff9d3a; }
+.wc-body .md-val { color: var(--off-white); }
+.wc-body .md-link { color: var(--cobalt-light); }
+.wc-body .md-muted { color: rgba(255,255,255,0.25); }
+.wc-body .md-green { color: var(--green); }
+.saved-badge {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    background: rgba(46,204,127,0.1); border: 1px solid rgba(46,204,127,0.3);
+    border-radius: 6px; padding: 0.3rem 0.75rem; font-size: var(--small-size);
+    color: var(--green); font-weight: 600;
+}
+
+/* ──────────────────────────────────────────
+   SLIDE 9 — WORKS FOR YOUR ROLE
+────────────────────────────────────────── */
+#s9 { background: var(--bg2); }
+#s9 .slide-content { gap: var(--content-gap); }
+#s9 .role-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: clamp(0.5rem, 1.2vw, 1rem);
+    margin-top: var(--element-gap);
+}
+.role-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: clamp(0.75rem, 1.8vw, 1.25rem);
+    transition: border-color 0.3s;
+}
+.role-card:hover { border-color: var(--cobalt); }
+.role-card .rc-role { font-size: var(--small-size); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--cobalt-light); margin-bottom: 0.5rem; }
+.role-card .rc-title { font-size: var(--h3-size); font-weight: 700; margin-bottom: 0.5rem; }
+.role-card .rc-folders { display: flex; flex-direction: column; gap: 0.2rem; margin-bottom: 0.5rem; }
+.rc-folder { font-size: var(--small-size); color: var(--muted); display: flex; align-items: center; gap: 0.35rem; }
+.rc-folder::before { content: '›'; color: var(--cobalt); font-weight: 700; }
+.role-card .rc-focus { font-size: var(--small-size); color: var(--muted); line-height: 1.4; border-top: 1px solid var(--border); padding-top: 0.5rem; margin-top: 0.25rem; }
+
+/* ──────────────────────────────────────────
+   SLIDE 10 — COMPOUNDING VALUE
+────────────────────────────────────────── */
+#s10 { background: var(--bg); }
+#s10 .slide-content { gap: var(--content-gap); }
+#s10 .timeline {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: clamp(0.75rem, 2vw, 1.5rem); margin-top: var(--content-gap);
+    position: relative;
+}
+#s10 .timeline::before {
+    content: ''; position: absolute; top: clamp(18px, 2.5vw, 28px); left: 0; right: 0; height: 2px;
+    background: linear-gradient(to right, var(--cobalt), transparent);
+}
+.tl-item { position: relative; }
+.tl-dot {
+    width: clamp(12px, 1.8vw, 22px); height: clamp(12px, 1.8vw, 22px); border-radius: 50%;
+    border: 2px solid var(--cobalt); background: var(--bg);
+    position: relative; z-index: 1; margin-bottom: 0.75rem;
+    transition: background 0.3s;
+}
+.tl-item.active .tl-dot { background: var(--cobalt); }
+.tl-period { font-size: var(--small-size); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--cobalt-light); margin-bottom: 0.4rem; }
+.tl-event { font-size: var(--body-size); font-weight: 600; color: var(--white); margin-bottom: 0.35rem; }
+.tl-detail { font-size: var(--small-size); color: var(--muted); line-height: 1.4; }
+#s10 .bottom-stat {
+    display: flex; gap: clamp(1rem, 3vw, 2.5rem); align-items: center;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: clamp(0.75rem, 2vw, 1.25rem) clamp(1rem, 3vw, 2rem);
+}
+.stat-item { text-align: center; }
+.stat-item .snum { font-size: clamp(1.5rem, 3vw, 2.5rem); font-weight: 800; color: var(--cobalt-light); line-height: 1; }
+.stat-item .slabel { font-size: var(--small-size); color: var(--muted); margin-top: 0.2rem; text-transform: uppercase; letter-spacing: 0.08em; }
+.stat-divider { width: 1px; height: 3rem; background: var(--border); flex-shrink: 0; }
+
+/* ──────────────────────────────────────────
+   SLIDE 11 — GET STARTED
+────────────────────────────────────────── */
+#s11 { background: var(--bg2); }
+#s11 .slide-content { gap: var(--content-gap); }
+#s11 .steps-row {
+    display: flex; gap: clamp(0.5rem, 1.5vw, 1rem); margin-top: var(--element-gap);
+}
+.start-step {
+    flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: clamp(0.75rem, 2vw, 1.25rem); position: relative;
+}
+.start-step .ss-num {
+    font-size: clamp(2rem, 3.5vw, 3rem); font-weight: 800; color: rgba(255,255,255,0.05);
+    line-height: 1; position: absolute; right: 0.75rem; top: 0.25rem;
+}
+.start-step .ss-icon { font-size: clamp(1.2rem, 2vw, 1.6rem); margin-bottom: 0.4rem; }
+.start-step .ss-title { font-size: var(--h3-size); font-weight: 700; margin-bottom: 0.3rem; }
+.start-step .ss-desc { font-size: var(--body-size); color: var(--muted); line-height: 1.5; }
+.start-step .ss-code {
+    margin-top: 0.5rem; font-family: monospace; font-size: var(--small-size);
+    background: rgba(59,107,255,0.1); border: 1px solid rgba(59,107,255,0.2);
+    border-radius: 6px; padding: 0.3rem 0.6rem; color: var(--cobalt-light); display: inline-block;
+}
+#s11 .bottom-note {
+    display: flex; align-items: center; gap: 0.75rem;
+    background: rgba(59,107,255,0.08); border: 1px solid rgba(59,107,255,0.2); border-radius: 10px;
+    padding: 0.75rem 1.25rem; font-size: var(--body-size); color: var(--off-white);
+}
+#s11 .bottom-note .bn-icon { font-size: 1.25rem; flex-shrink: 0; }
+
+/* slide label top-left */
+.slide-label {
+    position: absolute; top: clamp(1rem, 2vh, 2rem); left: clamp(1.5rem, 4vw, 4rem);
+    display: flex; align-items: center; gap: 0.6rem;
+    font-size: var(--small-size); font-weight: 700; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.12em;
+}
+.slide-label .sl-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--cobalt); }
+</style>
+</head>
+<body>
+
+<!-- NAV DOTS -->
+<nav class="nav-dots" aria-label="Slide navigation">
+  <div class="nav-dot active" data-slide="0"></div>
+  <div class="nav-dot" data-slide="1"></div>
+  <div class="nav-dot" data-slide="2"></div>
+  <div class="nav-dot" data-slide="3"></div>
+  <div class="nav-dot" data-slide="4"></div>
+  <div class="nav-dot" data-slide="5"></div>
+  <div class="nav-dot" data-slide="6"></div>
+  <div class="nav-dot" data-slide="7"></div>
+  <div class="nav-dot" data-slide="8"></div>
+  <div class="nav-dot" data-slide="9"></div>
+  <div class="nav-dot" data-slide="10"></div>
+</nav>
+<div class="slide-counter"><span id="cur">1</span> / 11</div>
+<div class="keyboard-hint">↑ ↓ or scroll to navigate</div>
+
+<main>
+
+<!-- SLIDE 1: TITLE -->
+<section class="slide" id="s1">
+  <div class="deco-circle"></div>
+  <div class="deco-circle-inner"></div>
+  <div class="deco-bar deco"></div>
+  <div class="slide-content">
+    <span class="tag reveal">Rippling Ops · Internal Tool</span>
+    <h1 class="big-title reveal reveal-delay-1">Your AI,<br>but it <span class="highlight">already knows</span> who you are.</h1>
+    <p class="sub reveal reveal-delay-2">Introducing the Rippling Ops Brain — an Obsidian-based second brain that gives Claude persistent context across every session, every team, every role.</p>
+    <div class="meta reveal reveal-delay-3">
+      <span>Built for Rippling Ops</span>
+      <div class="accent-dot"></div>
+      <span>Works for any role</span>
+      <div class="accent-dot"></div>
+      <span>Claude Cowork · Claude Code</span>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 2: THE PROBLEM -->
+<section class="slide" id="s2">
+  <div class="slide-label"><div class="sl-dot"></div>The Problem</div>
+  <div class="slide-content">
+    <span class="tag reveal">01 — Context Gap</span>
+    <h2 style="font-size:var(--h2-size); font-weight:800; margin-top:var(--element-gap);" class="reveal reveal-delay-1">AI starts blank. Every. Single. Time.</h2>
+    <div class="problem-grid">
+      <div class="problem-card reveal reveal-delay-2">
+        <div class="num">01</div>
+        <div class="ptitle">Re-explain everything</div>
+        <div class="pdesc">Every new chat you paste your role, your priorities, your stakeholders. Context is ephemeral — the AI forgets the moment the session ends.</div>
+      </div>
+      <div class="problem-card reveal reveal-delay-3">
+        <div class="num">02</div>
+        <div class="ptitle">Decisions disappear</div>
+        <div class="pdesc">You made a call last Tuesday. The AI has no idea. Your institutional knowledge lives in your head, not accessible to the tools meant to help you.</div>
+      </div>
+      <div class="problem-card reveal reveal-delay-4">
+        <div class="num">03</div>
+        <div class="ptitle">Skills don't share context</div>
+        <div class="pdesc">Each Cowork skill carries its own copy of your context. Update it in one place — that change doesn't propagate. Everything drifts out of sync.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 3: WHAT IS IT -->
+<section class="slide" id="s3">
+  <div class="slide-label"><div class="sl-dot"></div>The Solution</div>
+  <div class="slide-content">
+    <span class="tag reveal">02 — Rippling Ops Brain</span>
+    <p class="big-def reveal reveal-delay-1">
+      A <strong>folder of markdown files</strong> on your computer — visualized in <span class="cobalt">Obsidian</span> — that any AI agent can read from and write to. Your context persists. Your decisions compound. Your AI gets smarter over time.
+    </p>
+    <div class="two-col reveal reveal-delay-2">
+      <div class="col-card">
+        <div class="chead">📥 Context Source</div>
+        <div class="cbody">Before every task, your AI reads your vault. It already knows your role, your priorities, your stakeholders, and your active projects — no re-briefing needed.</div>
+      </div>
+      <div class="col-card">
+        <div class="chead">📤 Context Sink</div>
+        <div class="cbody">After every session, your AI writes back. Decisions, action items, meeting notes, rule updates — all logged automatically. Context compounds over time.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 4: HOW IT WORKS -->
+<section class="slide" id="s4">
+  <div class="slide-label"><div class="sl-dot"></div>Architecture</div>
+  <div class="slide-content">
+    <span class="tag reveal">03 — Under the Hood</span>
+    <h2 style="font-size:var(--h2-size); font-weight:800; margin-top:var(--element-gap);" class="reveal reveal-delay-1">One file routes everything.</h2>
+    <div class="flow reveal reveal-delay-2">
+      <div class="flow-step">
+        <div class="step-num">1</div>
+        <span class="step-tag">Vault</span>
+        <div class="step-icon">🗂</div>
+        <div class="step-title">Obsidian Vault</div>
+        <div class="step-desc">A folder on your computer. Markdown files. No API, no cloud sync, no vendor lock-in. Obsidian just gives it a visual UI.</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step highlight">
+        <div class="step-num">2</div>
+        <span class="step-tag">The Key</span>
+        <div class="step-icon">🗺</div>
+        <div class="step-title">CLAUDE.md</div>
+        <div class="step-desc">The navigation layer. Sits at the vault root. Tells every AI agent what lives where and how to find or save anything.</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="step-num">3</div>
+        <span class="step-tag">Read</span>
+        <div class="step-icon">📖</div>
+        <div class="step-title">Context In</div>
+        <div class="step-desc">AI reads CLAUDE.md first, navigates to the right files, synthesizes an answer fully informed by your actual work context.</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="step-num">4</div>
+        <span class="step-tag">Write</span>
+        <div class="step-icon">✍️</div>
+        <div class="step-title">Context Out</div>
+        <div class="step-desc">AI appends decisions, logs today's session, updates projects. The vault grows richer with every interaction.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 5: VAULT STRUCTURE -->
+<section class="slide" id="s5">
+  <div class="slide-label"><div class="sl-dot"></div>Example: Ash's Vault</div>
+  <div class="slide-content">
+    <div class="left reveal">
+      <span class="tag" style="margin-bottom:var(--element-gap); display:inline-flex;">04 — Vault Structure</span>
+      <h2 style="font-size:var(--h2-size); font-weight:800; margin: var(--element-gap) 0;">Built from a 10-min interview. Grows from there.</h2>
+      <div class="legend">
+        <div class="legend-row"><div class="legend-dot ld-accent"></div><div><div class="ltitle">CLAUDE.md</div><div class="ldesc">The AI's map. Without it, the vault is just a folder. With it, every agent navigates perfectly.</div></div></div>
+        <div class="legend-row"><div class="legend-dot ld-cobalt"></div><div><div class="ltitle">context/</div><div class="ldesc">Who you are, your stakeholders, your goals. The persistent identity layer.</div></div></div>
+        <div class="legend-row"><div class="legend-dot ld-green"></div><div><div class="ltitle">projects/ + daily/</div><div class="ldesc">Active work and daily session logs. The operational heartbeat of the vault.</div></div></div>
+        <div class="legend-row"><div class="legend-dot ld-white"></div><div><div class="ltitle">intelligence/ + skills/references/</div><div class="ldesc">Decisions, meeting notes, and reference files that your Cowork skills point to.</div></div></div>
+      </div>
+    </div>
+    <div class="right reveal reveal-delay-2">
+      <div class="file-tree">
+        <div class="tree-header">
+          <div class="tree-dot td-r"></div><div class="tree-dot td-y"></div><div class="tree-dot td-g"></div>
+          <span style="font-size:0.75rem; color:var(--muted); margin-left:0.5rem;">ash-ops-vault/</span>
+        </div>
+        <div class="tree-line">📄 <span class="special">CLAUDE.md</span> <span class="comment">← AI navigation layer</span></div>
+        <div class="tree-line">📁 <span class="folder">context/</span></div>
+        <div class="tree-line">&nbsp;&nbsp;└ <span class="file">about-me.md</span></div>
+        <div class="tree-line">&nbsp;&nbsp;└ <span class="file">stakeholders.md</span></div>
+        <div class="tree-line">&nbsp;&nbsp;└ <span class="file">goals-priorities.md</span></div>
+        <div class="tree-line">📁 <span class="folder">daily/</span></div>
+        <div class="tree-line">&nbsp;&nbsp;└ <span class="file">2026-04-19.md</span></div>
+        <div class="tree-line">📁 <span class="folder">projects/</span></div>
+        <div class="tree-line">&nbsp;&nbsp;└ <span class="file">LEVERAGE-213.md</span></div>
+        <div class="tree-line">&nbsp;&nbsp;└ <span class="file">LEVERAGE-148.md</span></div>
+        <div class="tree-line">📁 <span class="folder">intelligence/</span></div>
+        <div class="tree-line">&nbsp;&nbsp;└ 📁 <span class="folder">decisions/</span></div>
+        <div class="tree-line">&nbsp;&nbsp;└ 📁 <span class="folder">meetings/</span></div>
+        <div class="tree-line">📁 <span class="folder">skills/references/</span></div>
+        <div class="tree-line">&nbsp;&nbsp;└ <span class="file">middesk-context.md</span></div>
+        <div class="tree-line">📁 <span class="folder">tasks/</span></div>
+        <div class="tree-line">&nbsp;&nbsp;└ <span class="file">action-items.md</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 6: LIVE EXAMPLE — SETUP INTERVIEW -->
+<section class="slide" id="s6">
+  <div class="slide-label"><div class="sl-dot"></div>Live Example</div>
+  <div class="slide-content">
+    <span class="tag reveal">05 — Setup in Action</span>
+    <h2 style="font-size:var(--h2-size); font-weight:800; margin: var(--element-gap) 0;" class="reveal reveal-delay-1">10 minutes. Vault is live.</h2>
+    <div class="chat-window reveal reveal-delay-2">
+      <div class="chat-bar">
+        <div class="accent-dot"></div>
+        <span>Claude Cowork · rippling-ops-brain skill</span>
+      </div>
+      <div class="chat-body">
+        <div class="chat-msg ash">
+          <div class="avatar av-ash">AS</div>
+          <div class="bubble">Set up my Obsidian second brain for my PEO Ops work.</div>
+        </div>
+        <div class="chat-msg">
+          <div class="avatar av-ai">AI</div>
+          <div class="bubble"><strong>Let's get you set up.</strong> First — what's your name, and which Ops team are you on? (PEO Ops, Tax Ops, Global Ops, Insurance Ops, or something else?)</div>
+        </div>
+        <div class="chat-msg ash">
+          <div class="avatar av-ash">AS</div>
+          <div class="bubble">I'm Ash, Systems Lead on PEO Ops.</div>
+        </div>
+        <div class="chat-msg">
+          <div class="avatar av-ai">AI</div>
+          <div class="bubble"><strong>Got it.</strong> What does your typical week look like — what kind of work takes up most of your time?</div>
+        </div>
+        <div class="chat-msg ash">
+          <div class="avatar av-ash">AS</div>
+          <div class="bubble">Cross-functional projects, vendor management (Middesk), JIRA ticket work, stakeholder syncs with my manager Danny and ops leadership.</div>
+        </div>
+        <div class="chat-msg">
+          <div class="avatar av-ai">AI</div>
+          <div class="bubble">Got everything I need. <strong>Building your vault now</strong> — creating context/, projects/, intelligence/, skills/references/, daily/, tasks/ and writing your CLAUDE.md… ✓ Done. Your vault is live at <span style="color:var(--cobalt-light); font-family:monospace; font-size:0.9em;">~/ash-ops-vault</span>.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 7: LIVE EXAMPLE — CONTEXT READ -->
+<section class="slide" id="s7">
+  <div class="slide-label"><div class="sl-dot"></div>Live Example</div>
+  <div class="slide-content">
+    <div class="left reveal">
+      <span class="tag" style="margin-bottom:var(--element-gap); display:inline-flex;">06 — Context Read</span>
+      <h2 style="font-size:var(--h2-size); font-weight:800; margin:var(--element-gap) 0;">Meeting in 20 mins.<br>AI pulls the brief.</h2>
+      <p style="font-size:var(--body-size); color:var(--muted); line-height:1.6; margin-top:0.5rem;">Ash types: <em>"Danny sync in 20 minutes. He'll ask about Middesk and LEVERAGE. Quick brief."</em></p>
+      <p style="font-size:var(--body-size); color:var(--muted); line-height:1.6; margin-top:0.5rem;">Claude reads <code style="color:var(--cobalt-light); font-size:0.9em;">CLAUDE.md</code>, navigates to stakeholders, projects, skills/references/middesk-context.md — and returns:</p>
+    </div>
+    <div class="right reveal reveal-delay-2">
+      <div class="brief-card">
+        <div class="bhead">📋 Pre-Meeting Brief · Danny Sync</div>
+        <div class="brief-section">
+          <div class="btitle">Middesk QnA Seeding</div>
+          <div class="btext">Status: Active. Blocker: SLA ranges <span class="pill">48hr → 5d</span>, no accountability metric. Next action: propose 72hr SLA + tracking mechanism. <strong>Lead with this — Danny will probe it.</strong></div>
+        </div>
+        <div class="brief-section">
+          <div class="btitle">LEVERAGE Board</div>
+          <div class="btext"><span class="pill">LEVERAGE-213</span> Frameworks one-pager due · <span class="pill">LEVERAGE-148</span> Middesk automation · <span class="pill">LEVERAGE-122</span> SFDC routing — 3 active, all in progress.</div>
+        </div>
+        <div class="risk-flag">
+          <div class="rf-dot"></div>
+          <span><strong>Risk flag:</strong> No Middesk SLA metric = no enforcement. Surface this proactively — Danny should know before he asks.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 8: LIVE EXAMPLE — CONTEXT WRITE -->
+<section class="slide" id="s8">
+  <div class="slide-label"><div class="sl-dot"></div>Live Example</div>
+  <div class="slide-content">
+    <div class="left reveal">
+      <span class="tag" style="margin-bottom:var(--element-gap); display:inline-flex;">07 — Context Write</span>
+      <h2 style="font-size:var(--h2-size); font-weight:800; margin:var(--element-gap) 0;">Decisions auto-logged.<br>Vault grows.</h2>
+      <p style="font-size:var(--body-size); color:var(--muted); line-height:1.6; margin-top:0.5rem;">After the sync, Ash types: <em>"Save this: Middesk QnA moves to semi-automated by May 15. Eng owns trigger logic, I own QA review. Danny gave thumbs up."</em></p>
+      <p style="font-size:var(--body-size); color:var(--muted); line-height:1.6; margin-top:0.75rem;">Claude writes two files, wikilinks them together, and confirms:</p>
+      <div style="margin-top:0.75rem; display:flex; flex-direction:column; gap:0.4rem;">
+        <div class="saved-badge">✓ intelligence/decisions/2026-04-19-middesk-qna.md</div>
+        <div class="saved-badge">✓ daily/2026-04-19.md — appended</div>
+      </div>
+    </div>
+    <div class="right reveal reveal-delay-2">
+      <div class="write-card">
+        <div class="wc-header">📄 intelligence/decisions/2026-04-19-middesk-qna.md</div>
+        <div class="wc-body">
+          <div class="md-h1"># Decision: Middesk QnA → Semi-Automated</div>
+          <div>&nbsp;</div>
+          <div><span class="md-key">Date:</span> <span class="md-val">2026-04-19</span></div>
+          <div><span class="md-key">Status:</span> <span class="md-green">Decided ✓</span></div>
+          <div>&nbsp;</div>
+          <div class="md-h2">## Ownership</div>
+          <div><span class="md-val">Trigger logic → Eng</span></div>
+          <div><span class="md-val">QA review → Ash (Ops)</span></div>
+          <div><span class="md-val">Deadline → May 15</span></div>
+          <div>&nbsp;</div>
+          <div class="md-h2">## Sign-off</div>
+          <div><span class="md-val">Danny Hansen — thumbs up 2026-04-19</span></div>
+          <div>&nbsp;</div>
+          <div class="md-link">See also: [[projects/LEVERAGE-148]]</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 9: WORKS FOR YOUR ROLE -->
+<section class="slide" id="s9">
+  <div class="slide-label"><div class="sl-dot"></div>For Everyone</div>
+  <div class="slide-content">
+    <span class="tag reveal">08 — Role-Based Setup</span>
+    <h2 style="font-size:var(--h2-size); font-weight:800; margin-top:var(--element-gap);" class="reveal reveal-delay-1">Works for your role — not just mine.</h2>
+    <div class="role-grid reveal reveal-delay-2">
+      <div class="role-card">
+        <div class="rc-role">IC</div>
+        <div class="rc-title">Individual Contributor</div>
+        <div class="rc-folders">
+          <div class="rc-folder">context/</div>
+          <div class="rc-folder">daily/</div>
+          <div class="rc-folder">projects/</div>
+          <div class="rc-folder">learning/</div>
+          <div class="rc-folder">escalations/</div>
+        </div>
+        <div class="rc-focus">Personal task context, case patterns, daily continuity.</div>
+      </div>
+      <div class="role-card">
+        <div class="rc-role">Supervisor</div>
+        <div class="rc-title">People Manager</div>
+        <div class="rc-folders">
+          <div class="rc-folder">context/</div>
+          <div class="rc-folder">team/ <span style="font-size:0.8em; opacity:0.6">(1 file per IC)</span></div>
+          <div class="rc-folder">meetings/ (1:1s)</div>
+          <div class="rc-folder">coverage/</div>
+        </div>
+        <div class="rc-focus">Team context, coaching notes, IC patterns, capacity.</div>
+      </div>
+      <div class="role-card">
+        <div class="rc-role">Manager / Lead</div>
+        <div class="rc-title">Program Manager</div>
+        <div class="rc-folders">
+          <div class="rc-folder">intelligence/decisions/</div>
+          <div class="rc-folder">intelligence/meetings/</div>
+          <div class="rc-folder">frameworks/</div>
+          <div class="rc-folder">stakeholders/</div>
+        </div>
+        <div class="rc-focus">Project status, decisions, stakeholder history, frameworks.</div>
+      </div>
+      <div class="role-card">
+        <div class="rc-role">Director / VP</div>
+        <div class="rc-title">Leadership</div>
+        <div class="rc-folders">
+          <div class="rc-folder">initiatives/</div>
+          <div class="rc-folder">stakeholders/ (exec)</div>
+          <div class="rc-folder">reporting/</div>
+          <div class="rc-folder">intelligence/</div>
+        </div>
+        <div class="rc-focus">Strategic programs, org health, exec relationships, reporting.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 10: COMPOUNDING VALUE -->
+<section class="slide" id="s10">
+  <div class="slide-label"><div class="sl-dot"></div>The Payoff</div>
+  <div class="slide-content">
+    <span class="tag reveal">09 — Why Start Now</span>
+    <h2 style="font-size:var(--h2-size); font-weight:800; margin-top:var(--element-gap);" class="reveal reveal-delay-1">The vault compounds. Start early, win big.</h2>
+    <div class="timeline reveal reveal-delay-2">
+      <div class="tl-item active">
+        <div class="tl-dot"></div>
+        <div class="tl-period">Day 1</div>
+        <div class="tl-event">Vault is live</div>
+        <div class="tl-detail">5 files, basic context. AI knows your role and top priorities.</div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot"></div>
+        <div class="tl-period">Week 2</div>
+        <div class="tl-event">Decisions logged</div>
+        <div class="tl-detail">Daily logs, project updates, stakeholder notes. Pattern starts emerging.</div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot"></div>
+        <div class="tl-period">Month 1</div>
+        <div class="tl-event">Skills point to vault</div>
+        <div class="tl-detail">WBR, meeting notes, JIRA skills all pull context from vault instead of asking you.</div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot"></div>
+        <div class="tl-period">Month 6</div>
+        <div class="tl-event">AI knows your work</div>
+        <div class="tl-detail">Deep history of decisions, patterns, stakeholder context. Unmatched AI leverage.</div>
+      </div>
+    </div>
+    <div class="bottom-stat reveal reveal-delay-3">
+      <div class="stat-item"><div class="snum">0</div><div class="slabel">Re-briefing per session</div></div>
+      <div class="stat-divider"></div>
+      <div class="stat-item"><div class="snum">∞</div><div class="slabel">Context that accumulates</div></div>
+      <div class="stat-divider"></div>
+      <div class="stat-item"><div class="snum">1</div><div class="slabel">Folder. Any AI. Anywhere.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 11: GET STARTED -->
+<section class="slide" id="s11">
+  <div class="slide-label"><div class="sl-dot"></div>Get Started</div>
+  <div class="slide-content">
+    <span class="tag reveal">10 — How to Install</span>
+    <h2 style="font-size:var(--h2-size); font-weight:800; margin-top:var(--element-gap);" class="reveal reveal-delay-1">Three steps. You're running.</h2>
+    <div class="steps-row reveal reveal-delay-2">
+      <div class="start-step">
+        <div class="ss-num">1</div>
+        <div class="ss-icon">⬇️</div>
+        <div class="ss-title">Download Obsidian</div>
+        <div class="ss-desc">Free. Create a new vault in a folder on your computer. This is the folder your AI will read and write.</div>
+        <div class="ss-code">obsidian.md → free download</div>
+      </div>
+      <div class="start-step">
+        <div class="ss-num">2</div>
+        <div class="ss-icon">📦</div>
+        <div class="ss-title">Install the Skill</div>
+        <div class="ss-desc">Drop the <code style="font-family:monospace; color:var(--cobalt-light); font-size:0.9em;">.skill</code> file into your Claude Cowork or Claude Code setup. The skill is shareable — just pass the file.</div>
+        <div class="ss-code">rippling-ops-brain.skill</div>
+      </div>
+      <div class="start-step">
+        <div class="ss-num">3</div>
+        <div class="ss-icon">💬</div>
+        <div class="ss-title">Run Setup</div>
+        <div class="ss-desc">Point Cowork at your vault folder. Type "set up my second brain." Answer 7 questions. Vault is live, CLAUDE.md is written, context is seeded.</div>
+        <div class="ss-code">"set up my second brain"</div>
+      </div>
+    </div>
+    <div class="bottom-note reveal reveal-delay-3">
+      <div class="bn-icon">💡</div>
+      <span>Works on <strong>Claude Cowork</strong> and <strong>Claude Code</strong>. No JIRA required — the skill adapts to whatever tools you use. Skill file: ask <strong>Ash</strong> or the Ops Leverage team.</span>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script>
+const slides = document.querySelectorAll('.slide');
+const dots = document.querySelectorAll('.nav-dot');
+const counter = document.getElementById('cur');
+let current = 0;
+
+// Reveal on intersect
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      const idx = Array.from(slides).indexOf(entry.target);
+      current = idx;
+      counter.textContent = idx + 1;
+      dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+      // Trigger reveals in this slide
+      entry.target.querySelectorAll('.reveal').forEach(el => el.classList.add('in'));
+    }
+  });
+}, { threshold: 0.6 });
+
+slides.forEach(s => observer.observe(s));
+
+// Trigger first slide immediately
+slides[0].querySelectorAll('.reveal').forEach(el => el.classList.add('in'));
+
+// Dot navigation
+dots.forEach((dot, i) => {
+  dot.addEventListener('click', () => {
+    slides[i].scrollIntoView({ behavior: 'smooth' });
+  });
+});
+
+// Keyboard navigation
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
+    e.preventDefault();
+    const next = Math.min(current + 1, slides.length - 1);
+    slides[next].scrollIntoView({ behavior: 'smooth' });
+  }
+  if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+    e.preventDefault();
+    const prev = Math.max(current - 1, 0);
+    slides[prev].scrollIntoView({ behavior: 'smooth' });
+  }
+});
+
+// Touch/swipe
+let touchStartY = 0;
+document.addEventListener('touchstart', e => { touchStartY = e.touches[0].clientY; }, { passive: true });
+document.addEventListener('touchend', e => {
+  const diff = touchStartY - e.changedTouches[0].clientY;
+  if (Math.abs(diff) > 50) {
+    const target = diff > 0 ? Math.min(current + 1, slides.length - 1) : Math.max(current - 1, 0);
+    slides[target].scrollIntoView({ behavior: 'smooth' });
+  }
+}, { passive: true });
+</script>
+</body>
+</html>
